@@ -1,0 +1,100 @@
+================================================================================
+GUÍA DE LOOP
+================================================================================
+
+1. EQUIPOS Y TOPOLOGÍA EN PACKET TRACER
+--------------------------------------------------------------------------------
+- Dispositivos:
+  * 3 Switches Cisco 2960 (Switch0, Switch1, Switch2)
+  * 1 PC de prueba (PC0)
+- Conexiones de cable cruzado Ethernet (Copper Cross-Over):
+  * Switch0 Gig0/1 <---> Switch1 Gig0/1
+  * Switch1 Gig0/2 <---> Switch2 Gig0/1
+  * Switch2 Gig0/2 <---> Switch0 Gig0/2
+  * Switch0 FastEthernet0/1 <---> PC0 FastEthernet0
+
+
+2. PASOS Y COMANDOS PARA GENERAR EL LOOP DE CAPA 2
+--------------------------------------------------------------------------------
+Por defecto, los switches Cisco tienen activo Spanning Tree Protocol (STP), lo 
+que evita automáticamente los bucles bloqueando un puerto. Para provocar el 
+loop intencionalmente, se debe desactivar STP en todos los switches.
+
+PASO 2.1: Desactivar STP en los tres switches mediante CLI.
+
+  Comandos para Switch0:
+    Switch> enable
+    Switch# configure terminal
+    Switch(config)# no spanning-tree vlan 1
+    Switch(config)# exit
+
+  Comandos para Switch1:
+    Switch> enable
+    Switch# configure terminal
+    Switch(config)# no spanning-tree vlan 1
+    Switch(config)# exit
+
+  Comandos para Switch2:
+    Switch> enable
+    Switch# configure terminal
+    Switch(config)# no spanning-tree vlan 1
+    Switch(config)# exit
+
+PASO 2.2: Generar tráfico de difusión (Broadcast Storm).
+  - Click en PC -> Desktop -> Comand Prompt.
+  - Envíe un ping a una dirección IP inexistente en la red local o una difusión:
+      ping 192.168.1.255
+
+PASO 2.3: Síntomas visibles del Loop en Packet Tracer.
+  - En el modo Simulation (Simulación) de Packet Tracer, observe cómo los paquetes 
+    ARP/ICMP se duplican de forma infinita en círculo entre los switches.
+  - En el modo Realtime, los puntos de los enlaces (Link Lights) comenzarán a 
+    parpadear en verde de forma desenfrenada.
+  - En la CLI del Switch, la consola mostrará mensajes de inestabilidad de tabla MAC:
+      %SW_MATM-4-MACFLAP_NOTIF: Host xxxx.xxxx.xxxx in vlan 1 is flapping between port...
+
+
+3. CÓMO RROMPER Y RESOLVER EL LOOP
+--------------------------------------------------------------------------------
+Existen tres métodos principales para solucionar el loop en Packet Tracer:
+
+MÉTODO A: Reactivar el protocolo STP (Solución recomendada en producción)
+  Ejecute en la CLI de cada uno de los switches (Switch0, Switch1, Switch2):
+    Switch> enable
+    Switch# configure terminal
+    Switch(config)# spanning-tree vlan 1
+    Switch(config)# exit
+
+  *Resultado:* STP negociará los roles BPDUs y colocará automáticamente uno 
+  de los puertos redundantes en estado de bloqueo (indicado con un punto 
+  naranja en Packet Tracer).
+
+MÉTODO B: Desactivar administrativamente un puerto redundante (Shutdown)
+  Si no se desea usar STP en un puerto específico, apague la interfaz mediante CLI:
+    Switch0> enable
+    Switch0# configure terminal
+    Switch0# interface GigabitEthernet0/2
+    Switch0(config-if)# shutdown
+    Switch0(config-if)# exit
+
+  *Resultado:* El enlace se interrumpe físicamente en la capa lógica, cortando 
+  el ciclo de difusión.
+
+MÉTODO C: Eliminación física del enlace en Packet Tracer
+  - Seleccione la herramienta de eliminación (Delete / tecla Supr o icono 'X').
+  - Haga clic en una de las conexiones redundantes (ej. el cable entre Switch2 y Switch0).
+
+
+4. COMANDOS DE VERIFICACIÓN
+--------------------------------------------------------------------------------
+Para verificar que el loop se haya resuelto correctamente y verificar el estado de la red:
+
+  1. Verificar el estado de Spanning Tree:
+     Switch# show spanning-tree
+
+  2. Verificar el estado de las interfaces:
+     Switch# show interfaces status
+     Switch# show interfaces status err-disabled
+
+  3. Verificar la estabilidad de la tabla de direcciones MAC:
+     Switch# show mac address-table
